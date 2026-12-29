@@ -44,7 +44,7 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
     public function configure(DefinitionConfigurator $definition): void
     {
         $definition->rootNode()->children()
-            ->scalarNode('admin_role')->defaultValue('ROLE_ADMIN')->info('Who sees the Forgejo dropdown in the admin navbar (with survos/tabler-bundle).')->end()
+            ->scalarNode('admin_role')->defaultValue('ROLE_ADMIN')->info('Who sees the Forgejo dropdown in the admin navbar outside debug mode (with survos/tabler-bundle).')->end()
             ->booleanNode('navbar')->defaultTrue()->info('Add the Forgejo dropdown to the admin navbar when survos/tabler-bundle is installed.')->end()
             ->scalarNode('default_connection')->defaultNull()->info('Connection autowired as ForgejoClient; required with more than one.')->end()
             ->arrayNode('connections')->useAttributeAsKey('name')
@@ -119,7 +119,7 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
         if ($config['navbar'] && trait_exists(MenuBuilderTrait::class) && class_exists(AsMenuListener::class)) {
             $services->set(ForgejoMenuSubscriber::class)
                 ->args([array_map(static fn (array $c): string => $c['base_uri'], $connections), $config['admin_role'],
-                    service('security.authorization_checker')->nullOnInvalid()])
+                    service('security.authorization_checker')->nullOnInvalid(), $builder->hasParameter('kernel.debug') && $builder->getParameter('kernel.debug')])
                 ->autoconfigure();
         }
     }

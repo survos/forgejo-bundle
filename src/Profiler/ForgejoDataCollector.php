@@ -21,13 +21,15 @@ final class ForgejoDataCollector extends AbstractDataCollector
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
     {
         $calls = $this->recorder->all();
-        $failed = static fn (array $c): bool => null !== $c['error'] || ($c['status'] ?? 0) >= 400;
+        // A 404 is how a lookup learns that something is absent (the client returns null), not a failure.
+        $failed = static fn (array $c): bool => null !== $c['error'] || (($c['status'] ?? 0) >= 400 && 404 !== $c['status']);
         $this->data = [
             'calls' => $calls,
             'connections' => $this->connections,
             'count' => count($calls),
             'hits' => count(array_filter($calls, static fn (array $c): bool => 'hit' === $c['cache'])),
             'errors' => count(array_filter($calls, $failed)),
+            'missing' => count(array_filter($calls, static fn (array $c): bool => 404 === $c['status'])),
             'duration' => array_sum(array_column($calls, 'duration')),
         ];
     }
@@ -57,6 +59,11 @@ final class ForgejoDataCollector extends AbstractDataCollector
     public function getErrors(): int
     {
         return $this->data['errors'] ?? 0;
+    }
+
+    public function getMissing(): int
+    {
+        return $this->data['missing'] ?? 0;
     }
 
     public function getDuration(): float

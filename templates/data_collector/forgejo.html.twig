@@ -13,6 +13,7 @@
         {% set text %}
             <div class="sf-toolbar-info-piece"><b>Requests</b><span>{{ collector.count }}</span></div>
             <div class="sf-toolbar-info-piece"><b>From cache</b><span>{{ collector.hits }}</span></div>
+            <div class="sf-toolbar-info-piece"><b>Not found</b><span>{{ collector.missing }}</span></div>
             <div class="sf-toolbar-info-piece"><b>Failed</b><span>{{ collector.errors }}</span></div>
             <div class="sf-toolbar-info-piece"><b>Time</b><span>{{ collector.duration|number_format(1) }} ms</span></div>
         {% endset %}
@@ -35,6 +36,7 @@
     <div class="metrics">
         <div class="metric"><span class="value">{{ collector.count }}</span><span class="label">Requests</span></div>
         <div class="metric"><span class="value">{{ collector.hits }}</span><span class="label">From cache</span></div>
+        <div class="metric"><span class="value">{{ collector.missing }}</span><span class="label">Not found</span></div>
         <div class="metric"><span class="value">{{ collector.errors }}</span><span class="label">Failed</span></div>
         <div class="metric"><span class="value">{{ collector.duration|number_format(1) }} <span class="unit">ms</span></span><span class="label">Time</span></div>
     </div>
@@ -62,7 +64,7 @@
             <thead><tr><th>Connection</th><th>Method</th><th>URL</th><th>Status</th><th>Cache</th><th>Time</th></tr></thead>
             <tbody>
             {% for call in collector.calls %}
-                <tr class="{{ call.error or call.status >= 400 ? 'status-error' : '' }}">
+                <tr class="{{ call.error or (call.status >= 400 and call.status != 404) ? 'status-error' : (call.status == 404 ? 'status-warning' : '') }}">
                     <td>{{ call.connection }}{% if call.mode == 'fresh' %} <small>(fresh)</small>{% endif %}</td>
                     <td>{{ call.method }}</td>
                     <td class="break-long-words">{{ call.url }}</td>

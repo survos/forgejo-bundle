@@ -39,6 +39,7 @@ final class BundleTest extends TestCase
                     ? new MockResponse('{"message":"bad token"}', ['http_code' => 401])
                     : new MockResponse('{"id":1,"login":"tac","is_admin":true}'),
                 str_contains($url, '/info/lfs/') => new MockResponse('{"objects":[]}'),
+                str_ends_with($url, '/repos/bard/gone') => new MockResponse('{"message":"not found"}', ['http_code' => 404]),
                 'GET' === $method => new MockResponse('[]', ['response_headers' => ['X-Total-Count' => '0']]),
                 default => new MockResponse('{"id":2,"full_name":"bard/new","default_branch":"main"}', ['http_code' => 201]),
             };
@@ -142,6 +143,10 @@ final class BundleTest extends TestCase
             'hosted' => ['base_uri' => 'https://forge.test', 'token' => true, 'cache_ttl' => 0]], $collector->getConnections());
         self::assertStringNotContainsString('local-token', serialize($collector->getCalls()).serialize($collector->getConnections()));
         self::assertCount(2, $this->calls, 'the hit never reached the network');
+
+        self::assertNull($registry->fresh('local')->repository('bard', 'gone'));
+        $collector->collect(new Request(), new Response());
+        self::assertSame([1, 0], [$collector->getMissing(), $collector->getErrors()], 'a 404 lookup is not a failure');
     }
 
     public function testNoProfilerOutsideDebugAndNavbarCanBeTurnedOff(): void

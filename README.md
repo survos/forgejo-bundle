@@ -65,8 +65,9 @@ a miss, a write or a fresh (uncached) read. Tokens never appear there. The reque
 Client panel; this one adds the connection and the cache.
 
 With [survos/tabler-bundle](https://github.com/survos/tabler-bundle), a **Forgejo** dropdown in the admin navbar
-links to each forge's web interface. Only `admin_role` (default `ROLE_ADMIN`) sees it; set `navbar: false` to
-leave it out.
+links to each forge's web interface. It shows in debug mode, as the admin bar does, and otherwise only to
+`admin_role` (default `ROLE_ADMIN`). Set `navbar: false` to leave it out. In the panel, a 404 counts as "not
+found" rather than failed: it is how a lookup learns something is absent.
 
 ## Status
 

@@ -12,7 +12,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
  * "Forgejo" dropdown in the Tabler admin navbar: a link to each configured forge's web interface. No network call;
- * tokens are never part of a link. Shown only to the admin role, and not at all without the security component.
+ * tokens are never part of a link. Shown in debug mode, as the admin bar itself is, and otherwise only to the admin role.
  */
 final class ForgejoMenuSubscriber
 {
@@ -23,13 +23,14 @@ final class ForgejoMenuSubscriber
         private readonly array $forges,
         private readonly string $role,
         private readonly ?AuthorizationCheckerInterface $auth = null,
+        private readonly bool $debug = false,
     ) {
     }
 
     #[AsMenuListener(MenuSlot::ADMIN_NAVBAR_MENU)]
     public function onAdminNavbarMenu(MenuEvent $event): void
     {
-        if ([] === $this->forges || null === $this->auth || !$this->auth->isGranted($this->role)) {
+        if ([] === $this->forges || (!$this->debug && !$this->auth?->isGranted($this->role))) {
             return;
         }
         $menu = $this->addSubmenu($event->getMenu(), 'Forgejo', 'tabler:git-branch', translationDomain: false);
