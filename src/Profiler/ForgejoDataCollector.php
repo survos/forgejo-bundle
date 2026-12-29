@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** The profiler's Forgejo panel: each connection's requests, cache hits and failures. */
 final class ForgejoDataCollector extends AbstractDataCollector
 {
-    /** @param array<string, array{base_uri: string, token: bool, cache_ttl: int}> $connections */
+    /** @param array<string, array{base_uri: string, web_uri: string, token: bool, cache_ttl: int}> $connections */
     public function __construct(
         private readonly ForgejoCallRecorder $recorder,
         private readonly array $connections,
@@ -40,7 +40,7 @@ final class ForgejoDataCollector extends AbstractDataCollector
         return $this->data['calls'] ?? [];
     }
 
-    /** @return array<string, array{base_uri: string, token: bool, cache_ttl: int}> */
+    /** @return array<string, array{base_uri: string, web_uri: string, token: bool, cache_ttl: int}> */
     public function getConnections(): array
     {
         return $this->data['connections'] ?? [];

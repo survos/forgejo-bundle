@@ -26,6 +26,8 @@ Each connection takes these options:
 | Option | Default | |
 | --- | --- | --- |
 | `base_uri` | required | The forge root. The client adds `/api/v1`. |
+| `web_uri` | `base_uri` | Where people open the forge in a browser, when that differs from the API address (a local proxy name, say). The navbar and profiler link there. |
+| `orgs` | `[]` | Organizations this app works in, such as `[bard]`. Each becomes a shortcut under its forge in the navbar dropdown. No API call is made. |
 | `token` | `null` | Access token. Keep it in an env var. It is sent only to its own forge, and cache keys use a hash of it. |
 | `cache_ttl` | `60` | Seconds to keep successful GETs in `cache.app`. `0` turns caching off. |
 | `timeout` | `20` | Seconds per request. Redirects are not followed. |
@@ -65,7 +67,7 @@ a miss, a write or a fresh (uncached) read. Tokens never appear there. The reque
 Client panel; this one adds the connection and the cache.
 
 With [survos/tabler-bundle](https://github.com/survos/tabler-bundle), a **Forgejo** dropdown in the admin navbar
-links to each forge's web interface. It shows in debug mode, as the admin bar does, and otherwise only to
+links to each forge's web interface, and under each to the organizations its `orgs` option lists. It shows in debug mode, as the admin bar does, and otherwise only to
 `admin_role` (default `ROLE_ADMIN`). Set `navbar: false` to leave it out. In the panel, a 404 counts as "not
 found" rather than failed: it is how a lookup learns something is absent.
 

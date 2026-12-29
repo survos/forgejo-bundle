@@ -50,6 +50,8 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
             ->arrayNode('connections')->useAttributeAsKey('name')
                 ->arrayPrototype()->children()
                     ->scalarNode('base_uri')->isRequired()->cannotBeEmpty()->info('The forge root, such as %env(FORGE_URL)%; /api/v1 is added.')->end()
+                    ->scalarNode('web_uri')->defaultNull()->info('Where people open this forge in a browser, when that differs from base_uri (such as a local proxy name). Defaults to base_uri.')->end()
+                    ->arrayNode('orgs')->scalarPrototype()->end()->defaultValue([])->info('Organizations this app works in, such as [bard]: shortcuts in the navbar dropdown, built from config without an API call.')->end()
                     ->scalarNode('token')->defaultNull()->info('Access token, from an env var such as %env(default::FORGE_TOKEN)%. Null reads public resources only.')->end()
                     ->integerNode('cache_ttl')->min(0)->defaultValue(60)->info('Seconds to keep successful GETs in cache.app; 0 disables caching.')->end()
                     ->integerNode('timeout')->min(1)->defaultValue(20)->end()
@@ -59,7 +61,7 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
         ->end();
     }
 
-    /** @param array{admin_role: string, navbar: bool, default_connection: ?string, connections: array<string, array{base_uri: string, token: ?string, cache_ttl: int, timeout: int, page_size: int}>} $config */
+    /** @param array{admin_role: string, navbar: bool, default_connection: ?string, connections: array<string, array{base_uri: string, web_uri: ?string, orgs: list<string>, token: ?string, cache_ttl: int, timeout: int, page_size: int}>} $config */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         parent::loadExtension($config, $container, $builder);
@@ -86,7 +88,7 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
             $services->set(ForgejoCallRecorder::class)->tag('kernel.reset', ['method' => 'reset']);
             $services->set(ForgejoDataCollector::class)
                 ->args([service(ForgejoCallRecorder::class), array_map(static fn (array $c): array => [
-                    'base_uri' => $c['base_uri'], 'token' => null !== $c['token'] && '' !== $c['token'], 'cache_ttl' => $c['cache_ttl']], $connections)])
+                    'base_uri' => $c['base_uri'], 'web_uri' => $c['web_uri'] ?? $c['base_uri'], 'token' => null !== $c['token'] && '' !== $c['token'], 'cache_ttl' => $c['cache_ttl']], $connections)])
                 ->tag('data_collector', ['template' => '@SurvosForgejo/data_collector/forgejo.html.twig', 'id' => 'survos_forgejo']);
         }
         $clients = $fresh = [];
@@ -118,7 +120,7 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
 
         if ($config['navbar'] && trait_exists(MenuBuilderTrait::class) && class_exists(AsMenuListener::class)) {
             $services->set(ForgejoMenuSubscriber::class)
-                ->args([array_map(static fn (array $c): string => $c['base_uri'], $connections), $config['admin_role'],
+                ->args([array_map(static fn (array $c): array => ['uri' => $c['web_uri'] ?? $c['base_uri'], 'orgs' => array_values($c['orgs'])], $connections), $config['admin_role'],
                     service('security.authorization_checker')->nullOnInvalid(), $builder->hasParameter('kernel.debug') && $builder->getParameter('kernel.debug')])
                 ->autoconfigure();
         }

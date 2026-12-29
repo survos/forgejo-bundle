@@ -48,7 +48,7 @@
         {% for name, c in collector.connections %}
             <tr>
                 <td>{{ name }}</td>
-                <td><a href="{{ c.base_uri }}" target="_blank" rel="noopener">{{ c.base_uri }}</a></td>
+                <td><a href="{{ c.web_uri ?? c.base_uri }}" target="_blank" rel="noopener">{{ c.web_uri ?? c.base_uri }}</a>{% if (c.web_uri ?? c.base_uri) != c.base_uri %} <small>(API {{ c.base_uri }})</small>{% endif %}</td>
                 <td>{{ c.token ? 'set' : 'none' }}</td>
                 <td>{{ c.cache_ttl > 0 ? c.cache_ttl ~ ' s' : 'off' }}</td>
             </tr>

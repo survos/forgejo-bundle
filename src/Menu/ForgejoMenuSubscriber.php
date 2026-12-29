@@ -18,7 +18,7 @@ final class ForgejoMenuSubscriber
 {
     use MenuBuilderTrait;
 
-    /** @param array<string, string> $forges connection name => base URI */
+    /** @param array<string, array{uri: string, orgs: list<string>}> $forges connection name => web address and the organizations to list */
     public function __construct(
         private readonly array $forges,
         private readonly string $role,
@@ -34,8 +34,15 @@ final class ForgejoMenuSubscriber
             return;
         }
         $menu = $this->addSubmenu($event->getMenu(), 'Forgejo', 'tabler:git-branch', translationDomain: false);
-        foreach ($this->forges as $name => $uri) {
-            $this->add($menu, label: ucfirst($name).' · '.(parse_url($uri, PHP_URL_HOST) ?: $uri), uri: $uri, icon: 'tabler:server', external: true, translationDomain: false);
+        $first = true;
+        foreach ($this->forges as $name => $forge) {
+            $uri = rtrim($forge['uri'], '/');
+            $this->add($menu, label: ucfirst($name).' · '.(parse_url($uri, PHP_URL_HOST) ?: $uri), uri: $uri.'/', icon: 'tabler:server',
+                external: true, dividerBefore: !$first, translationDomain: false);
+            foreach ($forge['orgs'] as $org) {
+                $this->add($menu, label: $org, uri: $uri.'/'.rawurlencode($org), icon: 'tabler:users', external: true, translationDomain: false);
+            }
+            $first = false;
         }
     }
 }

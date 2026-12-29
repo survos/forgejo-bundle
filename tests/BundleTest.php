@@ -65,7 +65,7 @@ final class BundleTest extends TestCase
     }
 
     private const array TWO = ['default_connection' => 'local', 'connections' => [
-        'local' => ['base_uri' => 'http://127.0.0.1:3300', 'token' => 'local-token'],
+        'local' => ['base_uri' => 'http://127.0.0.1:3300', 'web_uri' => 'https://forgejo.test', 'orgs' => ['bard', 'kpa'], 'token' => 'local-token'],
         'hosted' => ['base_uri' => 'https://forge.test', 'token' => 'hosted-token', 'cache_ttl' => 0],
     ]];
 
@@ -139,8 +139,8 @@ final class BundleTest extends TestCase
         $collector->collect(new Request(), new Response());
         self::assertSame(['miss', 'hit', 'bypass'], array_column($collector->getCalls(), 'cache'));
         self::assertSame(1, $collector->getHits());
-        self::assertSame(['local' => ['base_uri' => 'http://127.0.0.1:3300', 'token' => true, 'cache_ttl' => 60],
-            'hosted' => ['base_uri' => 'https://forge.test', 'token' => true, 'cache_ttl' => 0]], $collector->getConnections());
+        self::assertSame(['local' => ['base_uri' => 'http://127.0.0.1:3300', 'web_uri' => 'https://forgejo.test', 'token' => true, 'cache_ttl' => 60],
+            'hosted' => ['base_uri' => 'https://forge.test', 'web_uri' => 'https://forge.test', 'token' => true, 'cache_ttl' => 0]], $collector->getConnections());
         self::assertStringNotContainsString('local-token', serialize($collector->getCalls()).serialize($collector->getConnections()));
         self::assertCount(2, $this->calls, 'the hit never reached the network');
 
@@ -155,5 +155,7 @@ final class BundleTest extends TestCase
         self::assertFalse($c->has(ForgejoDataCollector::class));
         self::assertTrue($c->has(ForgejoMenuSubscriber::class), 'tabler-bundle is installed in the monorepo');
         self::assertFalse($this->container(['navbar' => false] + self::TWO)->has(ForgejoMenuSubscriber::class));
+        self::assertSame(['local' => ['uri' => 'https://forgejo.test', 'orgs' => ['bard', 'kpa']], 'hosted' => ['uri' => 'https://forge.test', 'orgs' => []]],
+            $c->getDefinition(ForgejoMenuSubscriber::class)->getArgument(0));
     }
 }
