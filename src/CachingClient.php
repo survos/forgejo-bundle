@@ -19,6 +19,9 @@ use Psr\Http\Message\StreamFactoryInterface;
  */
 final readonly class CachingClient implements ClientInterface
 {
+    /** Set on an answer served from the cache, for the profiler; RecordingClient removes it. */
+    public const string HIT_HEADER = 'X-Survos-Forgejo-Cache';
+
     /** Headers a cached answer needs to keep: paging and content type. */
     private const array KEEP = ['Content-Type', 'X-Total-Count'];
 
@@ -49,7 +52,7 @@ final readonly class CachingClient implements ClientInterface
         $item = $this->pool->getItem($this->key($request));
         if ($item->isHit()) {
             ['body' => $body, 'headers' => $headers] = $item->get();
-            $response = $this->responses->createResponse(200)->withBody($this->streams->createStream($body));
+            $response = $this->responses->createResponse(200)->withBody($this->streams->createStream($body))->withHeader(self::HIT_HEADER, 'hit');
             foreach ($headers as $name => $value) {
                 $response = $response->withHeader($name, $value);
             }

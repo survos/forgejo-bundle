@@ -31,6 +31,8 @@ Each connection takes these options:
 | `timeout` | `20` | Seconds per request. Redirects are not followed. |
 | `page_size` | `50` | Items per page (Forgejo's maximum is 50 by default). |
 
+Top-level options: `default_connection` (required with more than one), `admin_role` and `navbar` (see below).
+
 ## Using it
 
 ```php
@@ -54,6 +56,17 @@ edit, protect, hook) drops every cached read for that connection. The LFS batch 
 nothing. A `git push` or the web UI can change the forge without going through this client, so such changes appear
 once the TTL runs out. Use `ConnectionRegistry::fresh()` for audits and for anything that must see a push made a
 moment ago.
+
+## Debug toolbar and admin navbar
+
+In debug mode a **Forgejo** panel joins the Symfony profiler. It lists each connection's URL, whether a token is
+set and its cache TTL, then every request: connection, method, URL, status, time and whether it was a cache hit,
+a miss, a write or a fresh (uncached) read. Tokens never appear there. The requests also show in Symfony's HTTP
+Client panel; this one adds the connection and the cache.
+
+With [survos/tabler-bundle](https://github.com/survos/tabler-bundle), a **Forgejo** dropdown in the admin navbar
+links to each forge's web interface. Only `admin_role` (default `ROLE_ADMIN`) sees it; set `navbar: false` to
+leave it out.
 
 ## Status
 

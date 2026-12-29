@@ -23,6 +23,10 @@
     "require-dev": {
         "phpunit/phpunit": "^12.0 || ^13.0"
     },
+    "suggest": {
+        "survos/tabler-bundle": "Adds a \"Forgejo\" dropdown with a link to each configured forge to the admin navbar.",
+        "symfony/web-profiler-bundle": "Shows a Forgejo panel in the debug toolbar: requests per connection, cache hits and failures."
+    },
     "autoload": {
         "psr-4": {
             "Survos\\ForgejoBundle\\": "src/"

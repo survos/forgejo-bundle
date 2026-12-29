@@ -7,8 +7,15 @@ namespace Survos\ForgejoBundle;
 use Http\Discovery\Psr17FactoryDiscovery;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Survos\Forgejo\ForgejoClient;
+use Survos\ForgejoBundle\Menu\ForgejoMenuSubscriber;
+use Survos\ForgejoBundle\Profiler\ForgejoCallRecorder;
+use Survos\ForgejoBundle\Profiler\ForgejoDataCollector;
+use Survos\ForgejoBundle\Profiler\RecordingClient;
 use Survos\Kit\AbstractSurvosBundle;
 use Survos\Kit\SurvosKitBundle;
+use Survos\MenuBundle\Attribute\AsMenuListener;
+use Survos\TablerBundle\Menu\MenuBuilderTrait;
+use Symfony\Bundle\FrameworkBundle\DataCollector\AbstractDataCollector;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Kernel\RequiredBundle;
@@ -37,6 +44,8 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
     public function configure(DefinitionConfigurator $definition): void
     {
         $definition->rootNode()->children()
+            ->scalarNode('admin_role')->defaultValue('ROLE_ADMIN')->info('Who sees the Forgejo dropdown in the admin navbar (with survos/tabler-bundle).')->end()
+            ->booleanNode('navbar')->defaultTrue()->info('Add the Forgejo dropdown to the admin navbar when survos/tabler-bundle is installed.')->end()
             ->scalarNode('default_connection')->defaultNull()->info('Connection autowired as ForgejoClient; required with more than one.')->end()
             ->arrayNode('connections')->useAttributeAsKey('name')
                 ->arrayPrototype()->children()
@@ -50,7 +59,7 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
         ->end();
     }
 
-    /** @param array{default_connection: ?string, connections: array<string, array{base_uri: string, token: ?string, cache_ttl: int, timeout: int, page_size: int}>} $config */
+    /** @param array{admin_role: string, navbar: bool, default_connection: ?string, connections: array<string, array{base_uri: string, token: ?string, cache_ttl: int, timeout: int, page_size: int}>} $config */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         parent::loadExtension($config, $container, $builder);
@@ -70,6 +79,16 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
         // Only cached answers need building; Symfony's Psr18Client creates requests and streams but not responses.
         $services->set('survos_forgejo.response_factory', ResponseFactoryInterface::class)
             ->factory([Psr17FactoryDiscovery::class, 'findResponseFactory']);
+        // Profiler panel, debug only: a recorder outside each client, so cache hits are visible and cost nothing.
+        $profile = $builder->hasParameter('kernel.debug') && $builder->getParameter('kernel.debug')
+            && class_exists(AbstractDataCollector::class);
+        if ($profile) {
+            $services->set(ForgejoCallRecorder::class)->tag('kernel.reset', ['method' => 'reset']);
+            $services->set(ForgejoDataCollector::class)
+                ->args([service(ForgejoCallRecorder::class), array_map(static fn (array $c): array => [
+                    'base_uri' => $c['base_uri'], 'token' => null !== $c['token'] && '' !== $c['token'], 'cache_ttl' => $c['cache_ttl']], $connections)])
+                ->tag('data_collector', ['template' => '@SurvosForgejo/data_collector/forgejo.html.twig', 'id' => 'survos_forgejo']);
+        }
         $clients = $fresh = [];
         foreach ($connections as $name => $c) {
             if (!is_string($name) || !preg_match('/^[a-z][a-z0-9_]*$/D', $name)) {
@@ -82,6 +101,11 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
             $services->set($id.'.cache', CachingClient::class)
                 ->args([service($id.'.transport'), service('cache.app'), service('survos_forgejo.response_factory'), service($id.'.transport'), $name, $c['cache_ttl']]);
             foreach (['' => $id.'.cache', '.fresh' => $id.'.transport'] as $suffix => $http) {
+                if ($profile) {
+                    $services->set($id.$suffix.'.recorded', RecordingClient::class)
+                        ->args([service($http), service(ForgejoCallRecorder::class), $name, '' === $suffix ? 'cached' : 'fresh']);
+                    $http = $id.$suffix.'.recorded';
+                }
                 $services->set($id.$suffix, ForgejoClient::class)
                     ->args([service($http), $c['base_uri'], $c['token'], service($id.'.transport'), service($id.'.transport'), $c['page_size']]);
             }
@@ -91,5 +115,12 @@ final class SurvosForgejoBundle extends AbstractSurvosBundle
         }
         $services->alias(ForgejoClient::class, 'survos_forgejo.'.$default);
         $services->set(ConnectionRegistry::class)->args([service_locator($clients), service_locator($fresh)]);
+
+        if ($config['navbar'] && trait_exists(MenuBuilderTrait::class) && class_exists(AsMenuListener::class)) {
+            $services->set(ForgejoMenuSubscriber::class)
+                ->args([array_map(static fn (array $c): string => $c['base_uri'], $connections), $config['admin_role'],
+                    service('security.authorization_checker')->nullOnInvalid()])
+                ->autoconfigure();
+        }
     }
 }

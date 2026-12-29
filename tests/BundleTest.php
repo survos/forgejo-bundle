@@ -8,11 +8,16 @@ use PHPUnit\Framework\TestCase;
 use Survos\Forgejo\ForgejoClient;
 use Survos\Forgejo\Model\LfsObject;
 use Survos\ForgejoBundle\ConnectionRegistry;
+use Survos\ForgejoBundle\Menu\ForgejoMenuSubscriber;
+use Survos\ForgejoBundle\Profiler\ForgejoCallRecorder;
+use Survos\ForgejoBundle\Profiler\ForgejoDataCollector;
 use Survos\ForgejoBundle\SurvosForgejoBundle;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 final class BundleTest extends TestCase
 {
@@ -20,7 +25,7 @@ final class BundleTest extends TestCase
     private array $calls = [];
 
     /** @param array<string, mixed> $config */
-    private function container(array $config): ContainerBuilder
+    private function container(array $config, bool $debug = false): ContainerBuilder
     {
         $http = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $auth = '';
@@ -39,12 +44,16 @@ final class BundleTest extends TestCase
             };
         });
         $builder = new ContainerBuilder();
+        $builder->setParameter('kernel.debug', $debug);
         $builder->set('http_client', $http);
         $builder->set('cache.app', new ArrayAdapter());
         $extension = (new SurvosForgejoBundle())->getContainerExtension();
         self::assertSame('survos_forgejo', $extension->getAlias());
         $extension->load([$config], $builder);
         $builder->setAlias('registry', ConnectionRegistry::class)->setPublic(true);
+        foreach ([ForgejoCallRecorder::class, ForgejoDataCollector::class, ForgejoMenuSubscriber::class] as $optional) {
+            $builder->has($optional) && $builder->getDefinition($optional)->setPublic(true);
+        }
         if ($builder->has(ForgejoClient::class)) {
             $builder->setAlias('client', ForgejoClient::class)->setPublic(true);
             $builder->has(ForgejoClient::class.' $hostedForgejo') && $builder->setAlias('hosted', ForgejoClient::class.' $hostedForgejo')->setPublic(true);
@@ -115,5 +124,31 @@ final class BundleTest extends TestCase
     {
         $this->expectExceptionMessage('default_connection');
         $this->container(['connections' => self::TWO['connections']]);
+    }
+
+    public function testProfilerRecordsHitsMissesAndFreshReadsWithoutTokens(): void
+    {
+        $c = $this->container(self::TWO, debug: true);
+        $registry = $c->get('registry');
+        $registry->get('local')->repositories('bard');
+        $registry->get('local')->repositories('bard');
+        $registry->fresh('local')->repositories('bard');
+
+        $collector = $c->get(ForgejoDataCollector::class);
+        $collector->collect(new Request(), new Response());
+        self::assertSame(['miss', 'hit', 'bypass'], array_column($collector->getCalls(), 'cache'));
+        self::assertSame(1, $collector->getHits());
+        self::assertSame(['local' => ['base_uri' => 'http://127.0.0.1:3300', 'token' => true, 'cache_ttl' => 60],
+            'hosted' => ['base_uri' => 'https://forge.test', 'token' => true, 'cache_ttl' => 0]], $collector->getConnections());
+        self::assertStringNotContainsString('local-token', serialize($collector->getCalls()).serialize($collector->getConnections()));
+        self::assertCount(2, $this->calls, 'the hit never reached the network');
+    }
+
+    public function testNoProfilerOutsideDebugAndNavbarCanBeTurnedOff(): void
+    {
+        $c = $this->container(self::TWO);
+        self::assertFalse($c->has(ForgejoDataCollector::class));
+        self::assertTrue($c->has(ForgejoMenuSubscriber::class), 'tabler-bundle is installed in the monorepo');
+        self::assertFalse($this->container(['navbar' => false] + self::TWO)->has(ForgejoMenuSubscriber::class));
     }
 }
